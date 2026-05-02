@@ -46,7 +46,7 @@ int main(int argc, char *argv[]) {
     const char *command = argv[1];
     const char *server_ip = (argc >= 3) ? argv[2] : "127.0.0.1";
 
-    // Validate command
+    //Validate command
     int is_valid = (strcmp(command, CMD_RTB) == 0 || 
                     strcmp(command, CMD_SHUTDOWN) == 0 ||
                     strcmp(command, CMD_STATUS) == 0 ||
@@ -54,7 +54,6 @@ int main(int argc, char *argv[]) {
                     strcmp(command, CMD_RECHARGE) == 0 ||
                     strncmp(command, CMD_FORMATION, 4) == 0);
     
-    // Additional validation for FORM command
     if (strncmp(command, CMD_FORMATION, 4) == 0) {
         if (strlen(command) < 6 || command[4] != ':') {
             printf("Error: Invalid FORM command. Use FORM:n (n = 0-%d)\n\n", NUM_FORMATIONS - 1);
@@ -75,14 +74,14 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Create socket
+    //Creating socket
     int sock_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (sock_fd < 0) {
         perror("Socket creation failed");
         return EXIT_FAILURE;
     }
 
-    // Configure server address
+    //Configuring server address
     struct sockaddr_in server_addr;
     memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
@@ -94,7 +93,7 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Connect to server
+    //Connecting to server
     printf("Connecting to %s:%d...\n", server_ip, SERVER_PORT);
     if (connect(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
         perror("Connection failed");
@@ -102,14 +101,13 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Prepare admin payload
+    //Preparing admin payload
     struct Payload payload;
     memset(&payload, 0, sizeof(payload));
     payload.type = CLIENT_ADMIN;
     payload.id = '0';
     strncpy(payload.command, command, sizeof(payload.command) - 1);
 
-    // Send command
     printf("Sending: %s\n", command);
     if (write(sock_fd, &payload, sizeof(payload)) != sizeof(payload)) {
         perror("Failed to send command");
@@ -117,7 +115,7 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Read response
+    //Reading response
     struct Response response;
     ssize_t bytes = read(sock_fd, &response, sizeof(response));
     if (bytes > 0) {
@@ -133,12 +131,12 @@ int main(int argc, char *argv[]) {
         }
         printf("[%s] %s\n", status_str, response.message);
         
-        // Extra info for STATUS command
+        // STATUS command
         if (strcmp(command, CMD_STATUS) == 0 && response.status == STATUS_OK) {
             printf("  Active drones: %d\n", response.assigned_x);
             printf("  Avg battery: %d%%\n", response.assigned_y);
         }
-        // Extra info for RECHARGE command
+        //RECHARGE command
         if (strcmp(command, CMD_RECHARGE) == 0 && response.status == STATUS_OK) {
             printf("  Drones recharged: %d\n", response.assigned_x);
         }

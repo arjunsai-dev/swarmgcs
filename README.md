@@ -131,7 +131,7 @@ swarmgcs/
 ```c
 pthread_mutex_lock(&grid_mutex);
 if (airspace[new_y][new_x] != EMPTY) {
-    // Cell occupied - reject move, log event
+    //Cell occupied - reject move, log event
     log_anomaly("Collision avoided");
 }
 pthread_mutex_unlock(&grid_mutex);
@@ -148,10 +148,10 @@ When battery falls below 15%, the drone:
 ### Flight Logging with File Locking
 ```c
 struct flock lock = { .l_type = F_WRLCK, .l_whence = SEEK_END };
-fcntl(log_fd, F_SETLKW, &lock);  // Acquire exclusive lock
-write(log_fd, log_entry, len);    // Write log
+fcntl(log_fd, F_SETLKW, &lock);  //Acquire exclusive lock
+write(log_fd, log_entry, len);    //Write log
 lock.l_type = F_UNLCK;
-fcntl(log_fd, F_SETLK, &lock);    // Release lock
+fcntl(log_fd, F_SETLK, &lock);    //Release lock
 ```
 Multiple drone threads can safely log without corrupting entries.
 

@@ -26,7 +26,7 @@ int main(int argc, char *argv[]) {
     }
 
     char drone_id = argv[1][0];
-    // Validate drone ID based on MAX_DRONES
+    //Validate drone ID based on MAX_DRONES
     if (drone_id < 'A' || drone_id >= 'A' + MAX_DRONES) {
         printf("Error: Drone ID must be A through %c (MAX_DRONES=%d)\n", 
                'A' + MAX_DRONES - 1, MAX_DRONES);
@@ -35,21 +35,21 @@ int main(int argc, char *argv[]) {
 
     const char *server_ip = (argc >= 3) ? argv[2] : "127.0.0.1";
 
-    // Signal handling for graceful shutdown
+    //Signal handling for graceful shutdown
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
 
-    // Seed random number generator
+    //Seed random number generator
     srand(time(NULL) ^ (getpid() << 16));
 
-    // Create socket
+    //Create socket
     int sock_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (sock_fd < 0) {
         perror("Socket creation failed");
         return EXIT_FAILURE;
     }
 
-    // Configure server address
+    //Configure server address
     struct sockaddr_in server_addr;
     memset(&server_addr, 0, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
@@ -61,7 +61,7 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Connect to server
+    //Connect to server
     printf("Drone %c connecting to %s:%d...\n", drone_id, server_ip, SERVER_PORT);
     if (connect(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
         perror("Connection failed");
@@ -69,11 +69,11 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Initialize drone state
+    //Initialize drone state
     int drone_index = drone_id - 'A';
-    int at_base = 1;  // Start at base, waiting for LAUNCH
+    int at_base = 1;  //Start at base, waiting for LAUNCH
     
-    // Get our base pad position (start position)
+    //Get our base pad position (start position)
     int base_x, base_y;
     get_base_pad(drone_index, &base_x, &base_y);
 
@@ -84,20 +84,20 @@ int main(int argc, char *argv[]) {
     payload.type = CLIENT_DRONE;
     payload.id = drone_id;
     payload.current_x = base_x;
-    payload.current_y = base_y;  // Start at base (below grid)
-    payload.target_x = base_x;   // Target is also base initially
+    payload.current_y = base_y;  //Start at base (below grid)
+    payload.target_x = base_x;   //Target is also base initially
     payload.target_y = base_y;
     payload.battery = 100;
     strcpy(payload.command, CMD_UPDATE);
 
-    // Send initial registration payload
+    //Send initial registration payload
     if (write(sock_fd, &payload, sizeof(payload)) != sizeof(payload)) {
         perror("Failed to send initial payload");
         close(sock_fd);
         return EXIT_FAILURE;
     }
 
-    // Read initial server response to check for rejection
+    //Read initial server response to check for rejection
     ssize_t init_bytes = read(sock_fd, &response, sizeof(response));
     if (init_bytes <= 0) {
         printf("Drone %c: Server disconnected during handshake\n", drone_id);
@@ -110,34 +110,34 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
     
-    // Connection accepted!
+    //Connection accepted!
     printf("Drone %c: Connected to GCS!\n", drone_id);
     printf("Drone %c: At base pad (%d,%d), waiting for LAUNCH command...\n",
            drone_id, payload.current_x, payload.current_y);
 
     int blocked_last_tick = 0;
 
-    // Main telemetry loop
+    //Main telemetry loop
     while (running) {
-        // Simulate battery drain (slower when at base)
+        //Simulate battery drain (slower when at base)
         if (!at_base && rand() % 100 < 25) {
             payload.battery--;
             if (payload.battery < 0) payload.battery = 0;
         }
 
-        // Calculate movement
+        //Calculate movement
         int dx = 0;
         int dy = 0;
 
         if (!at_base) {
-            // Move towards target
+            //Move towards target
             if (payload.current_x < payload.target_x) dx = 1;
             else if (payload.current_x > payload.target_x) dx = -1;
 
             if (payload.current_y < payload.target_y) dy = 1;
             else if (payload.current_y > payload.target_y) dy = -1;
             
-            // Collision avoidance side-stepping
+            //Collision avoidance side-stepping
             if (blocked_last_tick) {
                 if (dx != 0 && dy == 0) { 
                     dy = (rand() % 2 == 0) ? 1 : -1; 
@@ -155,29 +155,29 @@ int main(int argc, char *argv[]) {
             }
         }
 
-        // Apply movement
+        //Apply movement
         payload.current_x += dx;
         payload.current_y += dy;
 
-        // Send telemetry update
+        //Send telemetry update
         strcpy(payload.command, CMD_UPDATE);
         if (write(sock_fd, &payload, sizeof(payload)) != sizeof(payload)) {
             perror("Failed to send telemetry");
             break;
         }
 
-        // Read server response
+        //Read server response
         ssize_t bytes = read(sock_fd, &response, sizeof(response));
         if (bytes <= 0) {
             printf("Drone %c: Server disconnected\n", drone_id);
             break;
         }
 
-        // Handle server response
+        //Handle server response
         switch (response.status) {
             case STATUS_LAUNCHED:
             case STATUS_NEW_TARGET:
-                // Launch or formation change - update target and take off
+                //Launch or formation change - update target and take off
                 if (at_base) {
                     printf("Drone %c: LAUNCHING! %s\n", drone_id, response.message);
                     at_base = 0;
@@ -190,7 +190,7 @@ int main(int argc, char *argv[]) {
                 break;
 
             case STATUS_RTB:
-                // Return to base
+                //Return to base
                 if (!at_base && payload.current_y < GRID_HEIGHT) {
                     printf("Drone %c: RTB! Returning to pad (%d,%d)\n",
                            drone_id, response.assigned_x, response.assigned_y);
@@ -198,7 +198,7 @@ int main(int argc, char *argv[]) {
                 payload.target_x = response.assigned_x;
                 payload.target_y = response.assigned_y;
                 
-                // Check if landed
+                //Check if landed
                 if (payload.current_y >= GRID_HEIGHT) {
                     if (!at_base) {
                         printf("Drone %c: Landed at base. Battery: %d%%\n", 
@@ -209,15 +209,15 @@ int main(int argc, char *argv[]) {
                 break;
                 
             case STATUS_ERROR:
-                // Position blocked - revert
+                //Position blocked - revert
                 payload.current_x = response.assigned_x;
                 payload.current_y = response.assigned_y;
                 blocked_last_tick = 1;
                 break;
 
             case STATUS_RECHARGED:
-                // Battery recharged by GCS
-                payload.battery = response.assigned_x;  // New battery value
+                //Battery recharged by GCS
+                payload.battery = response.assigned_x;  //New battery value
                 printf("Drone %c: %s (Battery: %d%%)\n", 
                        drone_id, response.message, payload.battery);
                 break;
@@ -227,7 +227,7 @@ int main(int argc, char *argv[]) {
                 break;
         }
 
-        // Sleep for tick interval
+        //Sleep for tick interval
         usleep(TICK_INTERVAL_US);
     }
 
